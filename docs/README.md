@@ -16,3 +16,11 @@ Every document has a short ID so it can be referenced from tickets, PRs and othe
 - Records: sequence numbers, e.g. `DL-001`, `PERF-003`.
 - Sprints: `S01`–`S12`.
 - Azure Boards work item numbers (`#123`) are separate from document IDs.
+
+## Open questions
+Unresolved questions live in the document they belong to, under a heading that contains "Open questions" (e.g. `## Open questions`, or `## 6. Risks and open questions` in AN documents):
+- Open: `- [ ] How long is a sprint?`
+- Answered: `- [x] How long is a sprint? → 1 week (2026-12-07)`; significant answers also go to DL.
+
+`tools/open_questions.py` collects every open item. Run it with `python tools/open_questions.py`.
+Claude Code hooks in `.claude/settings.json` use it to surface the list at session start, plus a short reminder at most once a day.

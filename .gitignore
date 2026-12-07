@@ -8,6 +8,10 @@ _private/
 .env.*
 !.env.example
 
+# --- Claude Code: local settings and hook state ---
+.claude/settings.local.json
+.claude/state/
+
 # --- Data files ---
 data/
 
