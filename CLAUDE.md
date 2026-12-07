@@ -15,6 +15,10 @@ The platform grows sprint by sprint (incremental ETL → DWH → Docker → Airf
 - Every behavior change comes with at least one test.
 - Do not commit; propose changes and let me review them.
 
+## Open questions
+- Questions I cannot decide go into the relevant doc under an "Open questions" heading as `- [ ]` items (format: `docs/README.md`).
+- When a hook surfaces open questions, mention them to the user; when the user answers, tick the item and record the answer.
+
 ## Stack (current)
 - Python 3.12+, `pyodbc` / `SQLAlchemy`, `pandas`, `pytest`, `ruff`
 - Microsoft SQL Server (OLTP and, until Sprint 6, DWH)
