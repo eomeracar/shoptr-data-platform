@@ -47,7 +47,7 @@ Resources:   (optional) docs, roadmap.sh topics or videos to use
 Extra fields: **Type** (A / B, see WA-04) · **How to trigger** (B only) · **Expected vs actual** · **Root cause** · **Fix** · **Regression test**.
 
 ### Definition of Done
-- [ ] Work merged to `main` through a PR
+- [ ] Work merged to `master` through a PR
 - [ ] All tests pass, locally and in CI once it exists *(if applicable)*
 - [ ] Acceptance criteria checked
 - [ ] Docs/README updated if behavior changed *(if applicable)*
@@ -59,7 +59,7 @@ Extra fields: **Type** (A / B, see WA-04) · **How to trigger** (B only) · **Ex
 ## WA-02 · Git Workflow
 
 ### Branches
-- `main` is protected: no direct pushes; changes only through pull requests.
+- `master` is the default branch and is protected on GitHub: no direct pushes; changes only through pull requests.
 - One branch per task, named `<type>/S<sprint>-<short-name>`:
   - `feature/S01-load-oltp`: new functionality
   - `fix/S01-reviews-duplicate-pk`: bug or scenario fix (result was wrong)
