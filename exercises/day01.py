@@ -39,16 +39,13 @@ def most_expensive_order(orders:list[dict]):
 # print(most_expensive_order(ORDERS))
 
 
-def orders_in_city(orders:list[dict]):
-    """Counts the number of orders by customer city"""
-    city_count:dict = {}
+def orders_in_city(orders: list[dict], city: str = None):
+    """Order IDs of a city"""
+    order_numbers: list = []
+
     for order in orders:
-        city = order["customer_city"]
-        if city in city_count:
-            city_count[city] += 1
-        else:
-            city_count[city] = 1
-    return city_count
+        if city is None or order["customer_city"] == city:
+            order_numbers.append(order["order_id"])
+    return order_numbers
 
-# print(orders_in_city(ORDERS))
-
+print(orders_in_city(ORDERS, "sao paulo"))

@@ -35,5 +35,5 @@ def test_most_expensive_order(sample_orders)-> None:
     assert most_expensive_order(sample_orders) == most_expensive_order_expected
 
 def test_orders_in_city(sample_orders)-> None:
-    assert orders_in_city(sample_orders) == orders_in_city_expected
+    assert orders_in_city(sample_orders, "İzmir") == [4, 5]
 
