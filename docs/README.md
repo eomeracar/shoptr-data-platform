@@ -5,10 +5,10 @@ Every document has a short ID so it can be referenced from tickets, PRs and othe
 | ID | Document | Path |
 |---|---|---|
 | WA | Working Agreement — how work is done | [working-agreement.md](working-agreement.md) |
-| PB | Project Brief — what is being built and why | `project-brief.md` |
-| RM | Roadmap — sprint plan | `roadmap.md` |
+| PB | Project Brief — what is being built and why | [project-brief.md](project-brief.md) |
+| RM | Roadmap — sprint plan | [roadmap.md](roadmap.md) |
 | AN | Analysis — one per sprint (`AN-S01`, `AN-S02`, …) | `analysis/` |
-| DL | Decision Log — dated technical decisions (`DL-001`, …) | `decision-log.md` |
+| DL | Decision Log — dated technical decisions (`DL-001`, …) | [decision-log.md](decision-log.md) |
 | PERF | Performance reports (`PERF-001`, …) | `performance/` |
 
 ## Numbering
