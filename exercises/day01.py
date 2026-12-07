@@ -33,7 +33,7 @@ def most_expensive_order(orders:list[dict]):
     """Finds the most expensive order"""
     if not orders:
         return None
-    max_price:dict = max(ORDERS, key=lambda order: order["price"])
+    max_price:dict = max(orders, key=lambda order: order["price"])
     return max_price
 
 # print(most_expensive_order(ORDERS))
