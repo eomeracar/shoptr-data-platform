@@ -4,8 +4,10 @@ version = "0.1.0"
 requires-python = ">=3.12"
 
 [tool.setuptools.packages.find]
-include = ["exercises*"]
+include = ["shoptr*"]
+where = ["src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = [".","src"]
 testpaths = ["tests"]
+
