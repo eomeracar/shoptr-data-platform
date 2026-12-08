@@ -51,7 +51,7 @@ Extra fields: **Type** (A / B, see WA-04) · **How to trigger** (B only) · **Ex
 - [ ] All tests pass, locally and in CI once it exists *(if applicable)*
 - [ ] Acceptance criteria checked
 - [ ] Docs/README updated if behavior changed *(if applicable)*
-- [ ] PR notes what AI wrote and what I corrected
+- [ ] PR notes what AI wrote and what I corrected *(not for exercise PRs)*
 - [ ] Board updated
 
 ---
@@ -82,6 +82,8 @@ Every PR uses `.github/pull_request_template.md`:
 - **How tested:** commands run, results
 - **AI notes:** what AI wrote, what I corrected
 
+Exercise PRs (only files under `exercises/` and their tests) need no description; a clear title is enough.
+
 Merge method: **squash and merge**.
 
 ### Self-review checklist (before every merge)
@@ -90,7 +92,7 @@ Merge method: **squash and merge**.
 - [ ] No `SELECT *` or row-by-row logic where a set-based approach works
 - [ ] Tests added or updated for changed behavior
 - [ ] Names are clear; no leftover debug code
-- [ ] PR description is complete
+- [ ] PR description is complete *(not for exercise PRs)*
 
 ---
 
