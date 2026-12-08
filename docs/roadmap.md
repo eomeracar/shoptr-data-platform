@@ -58,7 +58,7 @@ Each sprint has at least one Type A or Type B ticket (WA-04). The last column gi
 ## RM-05 · Open questions
 - [x] How long is a sprint? → 1 week (2026-12-07)
 - [x] What is the start date of S01? → Monday 2026-12-07 (2026-12-07)
-- [ ] Are there weeks with no project work (e.g. the New Year week S04, 2026-12-28 – 2027-01-03, exams, job)? Skipped weeks shift the later sprints.
+- [x] Are there weeks with no project work (e.g. the New Year week S04, 2026-12-28 – 2027-01-03, exams, job)? Skipped weeks shift the later sprints. → None planned; no sprint is skipped (2026-12-08)
 - [x] How many hours per week go into the project? → 8–10 hours, reviewed after S02 (2026-12-07)
 - [x] Where does the DWH move after S06? → PostgreSQL in S07; BigQuery as a second target in S11 (DL-001, 2026-12-07)
 - [x] Should the platform move to a cloud provider? → No full move; only BigQuery as a second DWH target in S11 (DL-001, 2026-12-07)

@@ -43,7 +43,7 @@ The business side wants reliable, up-to-date reporting on sales, deliveries, sel
 | G2 | Data is fresh | Daily load finishes and reports show the previous day's orders |
 | G3 | Loads are safe to rerun | Rerunning a load does not create duplicates (tested) |
 | G4 | Numbers are trustworthy | Data quality checks run on every load; known source issues are documented |
-| G5 | Multi-currency revenue | Revenue can be reported in TRY, USD and EUR using daily TCMB rates |
+| G5 | Multi-currency revenue | Revenue can be reported in TRY, USD and EUR using daily ECB reference rates (DL-002) |
 | G6 | Reproducible setup | The platform starts on a clean machine from the repo (Docker, from S05 onward) |
 | G7 | Explainable work | Every significant decision is in DL; every performance change has a PERF report |
 
@@ -65,7 +65,7 @@ The business side wants reliable, up-to-date reporting on sales, deliveries, sel
 |---|---|---|
 | Olist dataset | Brazilian e-commerce public dataset: orders, items, payments, reviews, customers, sellers, products, geolocation | Loaded once into SQL Server (OLTP). Known issues are profiled in AN-S01 (e.g. duplicate review IDs). |
 | Order simulator | Python process that inserts new orders and updates order statuses in the OLTP database | Makes incremental loading realistic: data keeps changing. |
-| Daily FX rates | TCMB (Central Bank of the Republic of Türkiye) indicative exchange rates against TRY | Published on business days only; weekends and holidays need a fill rule. Used to report revenue in TRY, USD and EUR. |
+| Daily FX rates | ECB (European Central Bank) euro foreign exchange reference rates; TRY, USD and BRL rates are derived as cross rates via EUR (DL-002) | Published on TARGET business days only; weekends and TARGET holidays need a fill rule. Used to convert Olist BRL amounts to TRY and to report revenue in TRY, USD and EUR. |
 
 ## PB-06 · Architecture (target)
 ```
@@ -88,7 +88,7 @@ The tools around this (Docker, Airflow, dbt, …) are introduced sprint by sprin
 
 ## PB-08 · Constraints
 - Runs on a single local Windows machine; free or developer editions of all tools.
-- Python 3.12+, SQL Server (Developer edition assumed).
+- Python 3.12+, SQL Server 2025 Enterprise Developer Edition (17.0, local).
 - Capacity: 8–10 hours per week (see RM-01), in small tasks (1–2 hours) next to other commitments.
 
 ## PB-09 · Risks
@@ -99,10 +99,11 @@ The tools around this (Docker, Airflow, dbt, …) are introduced sprint by sprin
 | Too many new tools at once | Shallow understanding | One new tool per sprint; *Tutor* mode for new concepts (WA-03) |
 
 ## PB-10 · Open questions
-- [ ] Is ShopTR a Turkish company (reporting currency TRY) that uses Olist data as if it were its own, or should the brief stay currency-neutral?
+- [x] Is ShopTR a Turkish company (reporting currency TRY) that uses Olist data as if it were its own, or should the brief stay currency-neutral? → Yes: Turkish company, reporting currency TRY (2026-12-08)
 - [x] Which reporting currency or currencies are needed? → TRY, USD and EUR (2026-12-07)
-- [x] Which FX rate provider should be used? → TCMB daily rates (2026-12-07)
-- [ ] Olist amounts are in BRL, and TCMB does not appear to publish a BRL rate. Should the Olist amounts be treated as TRY (ShopTR sells in Türkiye), or converted from BRL with a second rate source? To be verified against the TCMB currency list in AN-S02.
-- [ ] Which SQL Server edition and version is installed locally (Developer 2022 assumed)?
+- [x] Which FX rate provider should be used? → TCMB daily rates (2026-12-07); superseded by ECB only (DL-002, 2026-12-08)
+- [x] Olist amounts are in BRL, and TCMB does not appear to publish a BRL rate. Should the Olist amounts be treated as TRY (ShopTR sells in Türkiye), or converted from BRL with a second rate source? To be verified against the TCMB currency list in AN-S02. → Keep amounts in BRL and convert to TRY with the rate of the order date; BRL→TRY is an ECB cross rate via EUR (2026-12-08)
+- [x] Is TCMB still needed next to ECB (official Turkish rate for USD/EUR), or does ECB alone cover TRY, USD and EUR? → ECB alone for now; TCMB may be added later as a second source (DL-002, 2026-12-08)
+- [x] Which SQL Server edition and version is installed locally (Developer 2022 assumed)? → SQL Server 2025 (RTM-GDR, 17.0.1155.3) Enterprise Developer Edition, 64-bit (2026-12-08)
 - [x] Who is the main reader of the portfolio? → Both: data engineer roles in Türkiye and abroad (2026-12-07)
 - [ ] Are any business reports already in mind for the first epic (e.g. daily revenue, delivery delays, seller ranking)?
