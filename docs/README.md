@@ -8,6 +8,7 @@ Every document has a short ID so it can be referenced from tickets, PRs and othe
 | PB | Project Brief — what is being built and why | [project-brief.md](project-brief.md) |
 | RM | Roadmap — sprint plan | [roadmap.md](roadmap.md) |
 | AN | Analysis — one per sprint (`AN-S01`, `AN-S02`, …) | `analysis/` |
+| DD | Data Dictionary — Olist source tables, keys and data issues | [data_dictionary.md](data_dictionary.md) |
 | DL | Decision Log — dated technical decisions (`DL-001`, …) | [decision-log.md](decision-log.md) |
 | PERF | Performance reports (`PERF-001`, …) | `performance/` |
 
