@@ -208,3 +208,6 @@ if __name__ == "__main__":
         "são paulo rows:",
         count_value(geolocation_path, "geolocation_city", "são paulo"),
     )
+    print("orders have no items: ",count_orphan_keys(orders_path,"order_id",order_items_path,"order_id"))
+    print("orders have no payments: ",count_orphan_keys(orders_path,"order_id",payments_path,"order_id"))
+    print("orders have no reviews: ",count_orphan_keys(orders_path,"order_id",reviews_path,"order_id"))

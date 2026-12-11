@@ -136,6 +136,14 @@ Orphan check: child values (nulls excluded, as in SQL) missing from the parent. 
 | `order_reviews.order_id` | `orders.order_id` | 0 ✅ |
 | `products.product_category_name` | `translation.product_category_name` | 13 ✅ (DD-I4) |
 
+Reverse check: parents with no child rows (`count_orphan_keys` with `orders` as the child). These decide whether a relationship is "one or more" or "zero or more".
+
+| Parent | Child | Parents without children |
+|---|---|---:|
+| `orders.order_id` | `order_items.order_id` | 775 ✅ |
+| `orders.order_id` | `order_payments.order_id` | 1 ✅ |
+| `orders.order_id` | `order_reviews.order_id` | 768 ✅ |
+
 ### ER sketch
 
 Geolocation links to customers and sellers by zip code prefix only; it is not a key (many rows per prefix), so it is drawn as a loose link.
@@ -143,8 +151,8 @@ Geolocation links to customers and sellers by zip code prefix only; it is not a 
 ```mermaid
 erDiagram
     customers ||--|| orders : "places (1 record per order)"
-    orders ||--|{ order_items : contains
-    orders ||--|{ order_payments : "paid by"
+    orders ||--o{ order_items : contains
+    orders ||--o{ order_payments : "paid by"
     orders ||--o{ order_reviews : "reviewed in"
     products ||--o{ order_items : "sold as"
     sellers ||--o{ order_items : fulfils
@@ -153,9 +161,9 @@ erDiagram
     geolocation }o..o{ sellers : "zip prefix"
 
     customers {
-        str customer_id PK
-        str customer_unique_id
-        int customer_zip_code_prefix
+        str customer_id PK "one per order"
+        str customer_unique_id "the real person (DD-I1)"
+        str customer_zip_code_prefix
     }
     orders {
         str order_id PK
@@ -182,13 +190,13 @@ erDiagram
     }
     sellers {
         str seller_id PK
-        int seller_zip_code_prefix
+        str seller_zip_code_prefix
     }
     category_translation {
         str product_category_name PK
     }
     geolocation {
-        int geolocation_zip_code_prefix
+        str geolocation_zip_code_prefix
     }
 ```
 
