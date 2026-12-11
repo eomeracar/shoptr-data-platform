@@ -97,9 +97,9 @@ Numbers come from `src/shoptr/profiling.py` (`profile_table`, `count_duplicate_k
 | Column | Type | Nulls | Unique | Key | Description |
 |---|---|---:|---|---|---|
 | `product_id` | str | 0 | yes | PK | Product ID. |
-| `product_category_name` | str | 610 | no | FK → translation | Category (Portuguese). |
-| `product_name_lenght` | float64 | 610 | no | | Characters in the product name. Integer with nulls. Misspelled in source (DD-I6). |
-| `product_description_lenght` | float64 | 610 | no | | Characters in the description. Integer with nulls. |
+| `product_category_name` | str | 610 | no | → translation (no FK, DL-003) | Category (Portuguese). |
+| `product_name_lenght` | float64 | 610 | no | | Characters in the product name. Integer with nulls. Misspelled in source; `product_name_length` in OLTP (DD-I6). |
+| `product_description_lenght` | float64 | 610 | no | | Characters in the description. Integer with nulls. Misspelled in source; `product_description_length` in OLTP (DD-I6). |
 | `product_photos_qty` | float64 | 610 | no | | Number of photos. Integer with nulls. |
 | `product_weight_g` | float64 | 2 | no | | Weight in grams. |
 | `product_length_cm` | float64 | 2 | no | | Length in cm. |
@@ -146,7 +146,7 @@ Reverse check: parents with no child rows (`count_orphan_keys` with `orders` as 
 
 ### ER sketch
 
-Geolocation links to customers and sellers by zip code prefix only; it is not a key (many rows per prefix), so it is drawn as a loose link.
+Geolocation links to customers and sellers by zip code prefix only; it is not a key (many rows per prefix), so it is drawn as a loose link. Products link to the category translation by name, but without a foreign key in OLTP (DD-I4, DL-003), so that link is loose too. Solid lines are foreign keys in `ShopTR_OLTP`.
 
 ```mermaid
 erDiagram
@@ -156,7 +156,7 @@ erDiagram
     orders ||--o{ order_reviews : "reviewed in"
     products ||--o{ order_items : "sold as"
     sellers ||--o{ order_items : fulfils
-    category_translation |o--o{ products : translates
+    product_category_name_translation |o..o{ products : "translates (no FK)"
     geolocation }o..o{ customers : "zip prefix"
     geolocation }o..o{ sellers : "zip prefix"
 
@@ -186,13 +186,13 @@ erDiagram
     }
     products {
         str product_id PK
-        str product_category_name FK
+        str product_category_name
     }
     sellers {
         str seller_id PK
         str seller_zip_code_prefix
     }
-    category_translation {
+    product_category_name_translation {
         str product_category_name PK
     }
     geolocation {
@@ -209,10 +209,13 @@ erDiagram
 | DD-I1 | `customer_id` is per order, not per person. | `customers` rows = `orders` rows = 99,441 ✅; `orders.customer_id` unique ✅; `count_distinct` → 96,096 ✅ | Customer dimension must use `customer_unique_id`, or repeat-customer metrics are wrong. |
 | DD-I2 | Zip code prefixes lose leading zeros when read as numbers. | `count_values_with_length` (read as text): all 99,441 values have 5 chars ✅; `count_values_below` (read as int, < 10000): 23,995 have 4 digits ✅ | Read as text; store as `CHAR(5)`. |
 | DD-I3 | `review_id` is not unique; an order can have several reviews. | `count_duplicate_keys(["review_id"])` → 814 ✅; `(["order_id"])` → 551 ✅; `(["review_id","order_id"])` → 0 ✅ | PK is (`review_id`, `order_id`); review facts need deduplication rules. |
-| DD-I4 | Categories missing from the translation table. | `count_orphan_keys` → 13 ✅ rows; `find_orphan_values` → categories `pc_gamer`, `portateis_cozinha_e_preparadores_de_alimentos` ✅ | English category is NULL for these products unless added. |
+| DD-I4 | Categories missing from the translation table. | `count_orphan_keys` → 13 ✅ rows; `find_orphan_values` → categories `pc_gamer`, `portateis_cozinha_e_preparadores_de_alimentos` ✅ | No FK in OLTP; source kept as-is (DL-003). English category is NULL for these products; the DWH maps them to a fallback such as "Unknown". |
 | DD-I5 | Inconsistent city spelling (accents). | `count_value` on `geolocation_city`: `sao paulo` 135,800 ✅, `são paulo` 24,918 ✅ | Normalize city names before grouping. |
-| DD-I6 | Misspelled column names (`lenght`). | Column list of `olist_products_dataset` ✅ | Rename in staging (`*_length`). |
+| DD-I6 | Misspelled column names (`lenght`). | Column list of `olist_products_dataset` ✅ | Renamed to `*_length` when loading into OLTP (DL-003); the CSV loader maps the names. |
 | DD-I7 | Geolocation has duplicate rows and no key. | `count_duplicate_keys` (all columns) → 261,831 ✅; `count_distinct` → 19,015 distinct prefixes ✅ | Aggregate to one row per prefix before joining. |
 | DD-I8 | Some zip prefixes have no geolocation. | `count_orphan_keys` → customers: 278 ✅, sellers: 7 ✅ rows whose prefix is not in geolocation | Lat/lng NULL for those rows. |
 | DD-I9 | Delivered orders without a delivery date. | `count_nulls_where`: `order_status == "delivered"` and `order_delivered_customer_date` null → 8 ✅ | Delivery-time metrics must exclude or flag them. |
 | DD-I10 | Dates stored as text. | All timestamp columns read as `str` ✅ | Parse explicitly; store as `DATETIME2`. |
+| DD-I11 | Geolocation points outside Brazil. | `count_rows_outside_ranges`: lat outside −33.8…5.3 or lng outside −74.0…−34.7 (approximate Brazil bounding box) → 42 ✅ rows | Kept in OLTP (DL-003); exclude or flag in the DWH before using coordinates. |
+| DD-I12 | Payments with 0 installments. | `count_value`: `payment_installments == 0` → 2 ✅ rows | Kept in OLTP (DL-003); installment metrics must treat 0 as invalid. |
+| DD-I13 | Payments with type `not_defined`. | `count_value`: `payment_type == "not_defined"` → 3 ✅ rows | Kept in OLTP (DL-003); exclude or map to "Unknown" in payment reports. |

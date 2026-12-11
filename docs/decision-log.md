@@ -8,6 +8,7 @@ Entry format: **Status** (Accepted | Superseded by DL-xxx) · **Context** · **O
 |---|---|---|---|
 | DL-001 | 2026-12-07 | DWH moves to PostgreSQL in S07; BigQuery as a second target in S11 | Accepted |
 | DL-002 | 2026-12-08 | FX rates from ECB only; Olist amounts stay in BRL and are converted at the order-date rate | Accepted |
+| DL-003 | 2026-12-11 | OLTP in its own database `ShopTR_OLTP` (`dbo`); source data kept as-is; data issues handled in the DWH | Accepted |
 
 ---
 
@@ -71,3 +72,47 @@ Rate source for option B:
 - ECB does not publish on weekends and TARGET holidays; the last published rate is carried forward to those dates.
 - The rate table carries a `source` column so that TCMB can be added later as a second source without a redesign.
 - Reported amounts use mid rates, not official TCMB rates; this is stated in the report documentation.
+
+---
+
+## DL-003 · OLTP database layout and table rules
+
+**Date:** 2026-12-11 · **Status:** Accepted · **Related:** PB-03 (G1), PB-06, DL-001, DD (DD-I4, DD-I6, DD-I7)
+
+### Context
+S01 creates the OLTP source system on SQL Server for the 9 Olist tables. Until S06 the DWH also runs on SQL Server, probably on the same server; in S07 the DWH moves to PostgreSQL while the OLTP stays (DL-001). Reporting must not load the OLTP database (G1). The data profile (DD) found issues in the source, e.g. categories without a translation (DD-I4) and duplicate geolocation rows (DD-I7). The project's learning focus is the DWH / BI side, not cleaning data in the source system.
+
+### Options considered
+Database layout:
+| Option | For | Against |
+|---|---|---|
+| Own database for OLTP, DWH in another database | Same split as real systems; S07 moves only the DWH database; the ETL reads from one system and writes to another | One more database to create |
+| One database, OLTP in its own schema next to `stg.` / `dwh.` / `rpt.` | Simplest setup | The split exists only in names; S07 must first separate OLTP and DWH |
+
+Foreign key `products.product_category_name` → translation (13 products, 2 categories without translation, DD-I4):
+| Option | For | Against |
+|---|---|---|
+| a. FK, add the missing categories to the translation table | Integrity enforced at the source | Changes source data; load order matters |
+| b. No FK, handle missing translations in the DWH | Source kept as-is; the fallback is DWH work | Missing translations are not blocked in OLTP |
+
+### Decision
+- **Database:** `ShopTR_OLTP`, schema `dbo`; scripts always use explicit `dbo.` names.
+- **Source kept as-is:** OLTP does not fix or reject source data. Data issues are handled in staging / DWH. So: no FK from `products` to the translation table (option b) and no PK on `geolocation` (DD-I7).
+- **Names:** tables keep the source names without the `olist_` prefix and `_dataset` suffix; misspelled column names are corrected (`*_lenght` → `*_length`, DD-I6), because the CSV is an export and the system's names should be correct.
+- **Nullability:** PK columns are `NOT NULL`; any other column is `NOT NULL` if the source has no nulls in it, otherwise `NULL`.
+- **Types:**
+  - Fixed-length IDs: `VARCHAR(32)`. All measured at 32 characters; `VARCHAR` avoids the space padding of `CHAR`.
+  - Fixed-length codes: `CHAR(n)`. Zip prefix `CHAR(5)`, state `CHAR(2)`.
+  - Free text (cities, review texts): `NVARCHAR`, because the source has accented values. Other text: `VARCHAR`.
+  - Whole numbers: `SMALLINT` with headroom for small measures and sequence numbers; `INT` where values exceed `SMALLINT` (`product_weight_g`); `TINYINT` only where the domain is small (`review_score`, `payment_installments`).
+  - Money: `DECIMAL(9,2)` (BRL, see DL-002).
+  - Coordinates: `DECIMAL(9,6)`. The extra digits in the source are float noise.
+  - Timestamps: `DATETIME2(0)`. The source has whole seconds only.
+- **Scripts:** one file per table in `sql/oltp/tables/`, run in dependency order by `sql/oltp/run_all.sql` (sqlcmd `:r`). The scripts are idempotent: they only create objects that are missing.
+
+### Consequences
+- The S03 ETL reads from `ShopTR_OLTP` and writes to a separate DWH database; S07 migrates only the DWH database.
+- The DWH must handle source issues: missing translations (fallback such as "Unknown"), geolocation duplicates, and the issues listed in DD.
+- The CSV loader maps `*_lenght` to `*_length` and rounds coordinates to 6 decimals.
+- The order simulator (S02) writes timestamps with whole seconds and respects the column types above.
+- The create-only scripts do not change existing tables: a change to a table needs its own `ALTER` script, or a drop and recreate while the data can still be reloaded.

@@ -84,12 +84,26 @@ def find_orphan_values(
     return sorted(orphan_values.dropna().unique())
 
 
-def count_value(path: Path, column: str, value: str) -> int:
+def count_value(path: Path, column: str, value: str | int) -> int:
     """Return how many values in column are equal to value."""
     df = pd.read_csv(path)
     is_equal = df[column] == value
     n = int(is_equal.sum())
     return n
+
+
+def count_rows_outside_ranges(
+    path: Path, ranges: dict[str, tuple[float, float]]
+) -> int:
+    """Return how many rows have at least one column outside its (low, high) range.
+
+    Bounds are inclusive; nulls do not count as outside.
+    """
+    df = pd.read_csv(path, usecols=list(ranges))
+    is_outside = pd.Series(False, index=df.index)
+    for column, (low, high) in ranges.items():
+        is_outside |= (df[column] < low) | (df[column] > high)
+    return int(is_outside.sum())
 
 
 if __name__ == "__main__":
@@ -211,3 +225,20 @@ if __name__ == "__main__":
     print("orders have no items: ",count_orphan_keys(orders_path,"order_id",order_items_path,"order_id"))
     print("orders have no payments: ",count_orphan_keys(orders_path,"order_id",payments_path,"order_id"))
     print("orders have no reviews: ",count_orphan_keys(orders_path,"order_id",reviews_path,"order_id"))
+    print("check character length for customer_id:",count_values_with_length(customers_path,'customer_id',32))
+    print("check character length for customer_unique_id:",count_values_with_length(customers_path,'customer_unique_id',32))
+    print(
+        "geolocation rows outside Brazil (DD-I11):",
+        count_rows_outside_ranges(
+            geolocation_path,
+            {"geolocation_lat": (-33.8, 5.3), "geolocation_lng": (-74.0, -34.7)},
+        ),
+    )
+    print(
+        "payments with 0 installments (DD-I12):",
+        count_value(payments_path, "payment_installments", 0),
+    )
+    print(
+        "payments with type not_defined (DD-I13):",
+        count_value(payments_path, "payment_type", "not_defined"),
+    )
