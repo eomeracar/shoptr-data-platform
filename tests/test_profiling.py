@@ -7,6 +7,7 @@ from shoptr.profiling import (
     count_duplicate_keys,
     count_nulls_where,
     count_orphan_keys,
+    count_rows_outside_ranges,
     count_value,
     count_values_below,
     count_values_with_length,
@@ -241,3 +242,28 @@ def test_find_orphan_values_returns_distinct_sorted(
 def test_count_value_treats_accents_as_different(sample_cities: Path) -> None:
     assert count_value(sample_cities, "city", "sao paulo") == 2
     assert count_value(sample_cities, "city", "são paulo") == 1
+
+
+def test_count_value_matches_numbers(sample_order_items: Path) -> None:
+    assert count_value(sample_order_items, "order_item_id", 3) == 1
+
+
+@pytest.fixture
+def sample_points(tmp_path: Path) -> Path:
+    csv_file = tmp_path / "points.csv"
+    csv_file.write_text(
+        "lat,lng\n"
+        "10,20\n"  # inside both ranges -> not counted
+        "50,20\n"  # lat outside -> counted
+        "10,99\n"  # lng outside -> counted
+        "50,99\n"  # both outside -> counted once
+        "0,30\n"  # on the bounds -> not counted
+        ",20\n",  # null lat -> not counted
+        encoding="utf-8",
+    )
+    return csv_file
+
+
+def test_count_rows_outside_ranges_counts_each_row_once(sample_points: Path) -> None:
+    result = count_rows_outside_ranges(sample_points, {"lat": (0, 40), "lng": (0, 30)})
+    assert result == 3
