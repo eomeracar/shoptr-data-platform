@@ -9,6 +9,7 @@ Entry format: **Status** (Accepted | Superseded by DL-xxx) · **Context** · **O
 | DL-001 | 2026-12-07 | DWH moves to PostgreSQL in S07; BigQuery as a second target in S11 | Accepted |
 | DL-002 | 2026-12-08 | FX rates from ECB only; Olist amounts stay in BRL and are converted at the order-date rate | Accepted |
 | DL-003 | 2026-12-11 | OLTP in its own database `ShopTR_OLTP` (`dbo`); source data kept as-is; data issues handled in the DWH | Accepted |
+| DL-004 | 2026-12-13 | OLTP changes are captured with SQL Server CDC on the four tables the simulator writes; source tables stay unchanged | Accepted |
 
 ---
 
@@ -116,3 +117,36 @@ Foreign key `products.product_category_name` → translation (13 products, 2 cat
 - The CSV loader maps `*_lenght` to `*_length` and rounds coordinates to 6 decimals.
 - The order simulator (S02) writes timestamps with whole seconds and respects the column types above.
 - The create-only scripts do not change existing tables: a change to a table needs its own `ALTER` script, or a drop and recreate while the data can still be reloaded.
+
+---
+
+## DL-004 · Change capture in the OLTP
+
+**Date:** 2026-12-13 · **Status:** Accepted · **Related:** AN-S02 (C15, C15.1), DL-003, RM-03 (S03, S06)
+
+### Context
+From S02 the order simulator inserts new orders, items, payments and customers, and updates order statuses. The S03 ETL must load only what changed since its last run (watermark). The Olist tables have no last-modified column, and DL-003 keeps the source tables as they are. In real companies the source database usually belongs to an application team, so a data engineer often cannot add columns to it. The local server is SQL Server 2025 Developer Edition; SQL Server Agent is installed but stopped (startup type Manual).
+
+### Options considered
+| Option | For | Against |
+|---|---|---|
+| A. `updated_at` column | Most common pattern; works on every database; readable ("when did it change") | Changes the source tables (departs from DL-003); every writer must set it; a long transaction can commit after the watermark has moved on, so rows are missed; deletes are not seen |
+| B. `rowversion` column | Set by SQL Server, cannot be forgotten | Changes the source tables; a number, not a time; deletes are not seen |
+| C. Change Tracking | No change to the tables; version numbers follow commit order; sees deletes | Keeps only the net change per row (no intermediate statuses, no old values); less common in practice; needs a primary key |
+| D. Change data capture (CDC) | No change to the tables; log-based, widely used (also read by the Debezium SQL Server connector); keeps every change with before and after values; sees deletes | Needs SQL Server Agent; more concepts (LSN, capture and cleanup jobs); SQL Server specific |
+
+### Decision
+- Changes are captured with **CDC** (option D).
+- CDC is enabled on the tables the simulator writes: `dbo.orders`, `dbo.order_items`, `dbo.order_payments`, `dbo.customers`. All four have a primary key, so net-change functions are available as well. `dbo.geolocation` (no PK, DL-003) is only read and is not tracked.
+- The source tables are not changed; DL-003 stays valid.
+- SQL Server Agent runs with startup type Automatic.
+- CDC is enabled by an idempotent script, `sql/oltp/enable_cdc.sql`.
+
+### Consequences
+- No project code reads the transaction log: `sys.sp_cdc_enable_db` and `sys.sp_cdc_enable_table` create the capture and cleanup Agent jobs. The S03 ETL reads changes with the `cdc.fn_cdc_get_all_changes_*` (or `..._net_changes_*`) functions and stores the last LSN as its watermark.
+- If Agent stops, changes are not captured and the transaction log cannot be truncated, so it keeps growing. S03 needs a check for this (candidate Type A / B scenario).
+- Change data is kept for the retention period (default 3 days). If the ETL does not run within it, the ETL must detect the gap (`sys.fn_cdc_get_min_lsn`) and fall back to a full load.
+- CDC only captures changes made after it is enabled; S03 starts with one full load.
+- `python -m shoptr.load_oltp --force` deletes and reloads all tables; with CDC enabled this is captured as one delete and one insert per row. After CDC is enabled, a forced reload means the ETL must also do a full reload.
+- A column change on a tracked table is not picked up by the existing capture instance; it needs a new capture instance.
+- S06 (Docker): the SQL Server container needs `MSSQL_AGENT_ENABLED=true`, and the clean setup must run the enable script. Developer Edition is used, which fits this non-production project.
