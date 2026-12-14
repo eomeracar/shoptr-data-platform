@@ -4,14 +4,17 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from shoptr import load_oltp
 from shoptr.load_oltp import (
     TABLES,
     TableSpec,
     build_insert_sql,
     delete_order,
     find_count_mismatches,
+    load_all,
     prepare_frame,
     read_csv,
+    summarize_counts,
     to_rows,
 )
 
@@ -113,3 +116,75 @@ def test_find_count_mismatches_is_empty_when_all_match() -> None:
 def test_build_insert_sql_has_explicit_columns_and_schema() -> None:
     sql = build_insert_sql("books", ["book_id", "title"])
     assert sql == "INSERT INTO dbo.books (book_id, title) VALUES (?, ?);"
+
+
+class FakeCursor:
+    """Stands in for a pyodbc cursor; load_all only sets fast_executemany on it."""
+
+    fast_executemany = False
+
+
+class FakeConnection:
+    """Stands in for a pyodbc connection and records commit/rollback calls."""
+
+    def __init__(self) -> None:
+        self.committed = False
+        self.rolled_back = False
+
+    def cursor(self) -> FakeCursor:
+        """Return a fake cursor."""
+        return FakeCursor()
+
+    def commit(self) -> None:
+        """Record that commit was called."""
+        self.committed = True
+
+    def rollback(self) -> None:
+        """Record that rollback was called."""
+        self.rolled_back = True
+
+
+def test_load_all_logs_failed_table_and_rolls_back(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def fake_insert(cursor: FakeCursor, spec: TableSpec, data_dir: Path) -> int:
+        if spec.table == "orders":
+            raise RuntimeError("boom")
+        return 0
+
+    monkeypatch.setattr(load_oltp, "delete_all", lambda cursor, tables: None)
+    monkeypatch.setattr(load_oltp, "insert_table", fake_insert)
+    conn = FakeConnection()
+
+    with pytest.raises(RuntimeError, match="boom"):
+        load_all(conn, Path("unused"))
+
+    assert conn.rolled_back
+    assert not conn.committed
+    assert "Load failed at orders" in caplog.text
+
+
+def test_load_all_logs_delete_step_when_delete_fails(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def fake_delete(cursor: FakeCursor, tables: tuple[TableSpec, ...]) -> None:
+        raise RuntimeError("delete failed")
+
+    monkeypatch.setattr(load_oltp, "delete_all", fake_delete)
+    conn = FakeConnection()
+
+    with pytest.raises(RuntimeError, match="delete failed"):
+        load_all(conn, Path("unused"))
+
+    assert conn.rolled_back
+    assert "Load failed at delete" in caplog.text
+
+
+def test_summarize_counts_marks_each_table() -> None:
+    actual = {"orders": 50, "members": 4}
+    expected = {"orders": 50, "members": 5, "loans": 3}
+    assert summarize_counts(actual, expected) == [
+        ("orders", 50, 50, "OK"),
+        ("members", 5, 4, "MISMATCH"),
+        ("loans", 3, 0, "MISMATCH"),
+    ]
