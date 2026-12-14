@@ -204,14 +204,16 @@ def load_all(conn: pyodbc.Connection, data_dir: Path) -> None:
     """Delete and reload every table in one transaction; roll back on any error."""
     cursor = conn.cursor()
     cursor.fast_executemany = True
+    step: str = "delete"
     try:
         delete_all(cursor, TABLES)
         for spec in TABLES:
+            step = spec.table
             insert_table(cursor, spec, data_dir)
         conn.commit()
     except Exception:
         conn.rollback()
-        logger.exception("Load failed; all changes rolled back")
+        logger.exception("Load failed at %s; all changes rolled back", step)
         raise
 
 
@@ -225,20 +227,46 @@ def run(data_dir: Path, force: bool) -> int:
     """Load the OLTP tables unless they are already loaded; return an exit code."""
     with closing(get_connection()) as conn:
         if not force and not check_counts(conn):
-            logger.info("All tables already have the expected row counts; nothing to do")
+            logger.info(
+                "All tables already have the expected row counts; nothing to do"
+            )
             return 0
         started = time.perf_counter()
         load_all(conn, data_dir)
         logger.info("Load finished in %.1f s", time.perf_counter() - started)
-        mismatches = check_counts(conn)
-    for table, (actual, expected) in mismatches.items():
-        logger.error("Row count mismatch in dbo.%s: %d (expected %d)", table, actual, expected)
-    return 1 if mismatches else 0
+        actual = count_rows(conn.cursor(), TABLES)
+    rows = summarize_counts(actual, expected_counts(TABLES))
+    log_count_summary(rows)
+    if any(status == "MISMATCH" for _, _, _, status in rows):
+        logger.error("Row count check failed; see summary above")
+        return 1
+    return 0
+
+
+def summarize_counts(
+    actual: dict[str, int], expected: dict[str, int]
+) -> list[tuple[str, int, int, str]]:
+    """Return (table, expected, actual, status) for every expected table."""
+    rows = []
+    for table, expected_count in expected.items():
+        actual_count = actual.get(table, 0)
+        status = "OK" if actual_count == expected_count else "MISMATCH"
+        rows.append((table, expected_count, actual_count, status))
+    return rows
+
+
+def log_count_summary(rows: list[tuple[str, int, int, str]]) -> None:
+    """Log one line per table: name, expected rows, actual rows, status."""
+    logger.info(f"{'table':<34}{'expected':>12}{'actual':>12}{'  status':<8}")
+    for table, expected, actual, status in rows:
+        logger.info(f"{table:<34}{expected:>12,}{actual:>12,}  {status:<8}")
 
 
 def main() -> int:
     """Parse arguments, configure logging and run the load."""
-    parser = argparse.ArgumentParser(description="Load the Olist CSVs into ShopTR_OLTP.")
+    parser = argparse.ArgumentParser(
+        description="Load the Olist CSVs into ShopTR_OLTP."
+    )
     parser.add_argument(
         "--force",
         action="store_true",
