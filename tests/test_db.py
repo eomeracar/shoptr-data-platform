@@ -33,8 +33,7 @@ def test_library_tables_exist() -> None:
     with closing(get_connection()) as conn:
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT t.name FROM sys.tables AS t "
-            "WHERE t.schema_id = SCHEMA_ID(N'dbo');"
+            "SELECT t.name FROM sys.tables AS t WHERE t.schema_id = SCHEMA_ID(N'dbo');"
         )
         actual = {row[0] for row in cursor.fetchall()}
     assert actual == EXPECTED_TABLES
