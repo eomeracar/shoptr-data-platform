@@ -111,6 +111,12 @@ Merge method: **squash and merge**.
 - **Keep AI changes small.** One task, one focused change; large changes are split into several steps and PRs.
 - `CLAUDE.md` holds the project rules for the agent and points to this document.
 
+### Decisions
+- **Proportional to impact:** hard-to-reverse or cross-cutting choices go through an AN options table or a DL entry; local, easily changed choices get a one-line rationale in the code or PR.
+- **Design before code:** for non-trivial tasks, agree on structure and interfaces before generating code.
+- **Material decisions must be explainable:** for every hard-to-reverse or cross-cutting choice, I understand the rationale, trade-offs and implications well enough to explain and defend them in a review or interview.
+- **Challenges are evaluated on their merits** before a decision is kept or changed.
+
 ### Security
 - Never share passwords, API keys, `.env` contents or personal data with AI tools.
 - Never share data or code from previous employers.
