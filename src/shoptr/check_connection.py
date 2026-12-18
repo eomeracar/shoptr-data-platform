@@ -1,5 +1,5 @@
-
 """Check that the shoptr database is reachable."""
+
 import logging
 from contextlib import closing
 

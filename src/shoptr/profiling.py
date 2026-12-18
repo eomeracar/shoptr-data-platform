@@ -222,11 +222,26 @@ if __name__ == "__main__":
         "são paulo rows:",
         count_value(geolocation_path, "geolocation_city", "são paulo"),
     )
-    print("orders have no items: ",count_orphan_keys(orders_path,"order_id",order_items_path,"order_id"))
-    print("orders have no payments: ",count_orphan_keys(orders_path,"order_id",payments_path,"order_id"))
-    print("orders have no reviews: ",count_orphan_keys(orders_path,"order_id",reviews_path,"order_id"))
-    print("check character length for customer_id:",count_values_with_length(customers_path,'customer_id',32))
-    print("check character length for customer_unique_id:",count_values_with_length(customers_path,'customer_unique_id',32))
+    print(
+        "orders have no items: ",
+        count_orphan_keys(orders_path, "order_id", order_items_path, "order_id"),
+    )
+    print(
+        "orders have no payments: ",
+        count_orphan_keys(orders_path, "order_id", payments_path, "order_id"),
+    )
+    print(
+        "orders have no reviews: ",
+        count_orphan_keys(orders_path, "order_id", reviews_path, "order_id"),
+    )
+    print(
+        "check character length for customer_id:",
+        count_values_with_length(customers_path, "customer_id", 32),
+    )
+    print(
+        "check character length for customer_unique_id:",
+        count_values_with_length(customers_path, "customer_unique_id", 32),
+    )
     print(
         "geolocation rows outside Brazil (DD-I11):",
         count_rows_outside_ranges(
