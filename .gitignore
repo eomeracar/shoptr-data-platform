@@ -11,6 +11,7 @@ _private/
 # --- Claude Code: local settings and hook state ---
 .claude/settings.local.json
 .claude/state/
+CLAUDE.local.md
 
 # --- Data files ---
 data/
